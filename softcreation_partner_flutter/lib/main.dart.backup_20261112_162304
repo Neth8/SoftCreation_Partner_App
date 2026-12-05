@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import 'api.dart';
+
+void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const PartnerApp()); }
+const mint=Color(0xFFE6F2EA), sea=Color(0xFF127E72), ink=Color(0xFF17191A);
+final money=NumberFormat.currency(locale:'en_LK',symbol:'LKR ',decimalDigits:2);
+class PartnerApp extends StatelessWidget {
+  const PartnerApp({super.key});
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:'Softcreation Partner',theme:ThemeData(
+    useMaterial3:true,scaffoldBackgroundColor:const Color(0xFFF8FAF7),
+    textTheme:GoogleFonts.dmSansTextTheme(),colorScheme:ColorScheme.fromSeed(seedColor:sea,surface:const Color(0xFFF8FAF7)),
+    inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:18,vertical:16),border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)),
+    elevatedButtonTheme:ElevatedButtonThemeData(style:ElevatedButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(55),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(19))))
+  ),home:const Root());
+}
+class Root extends StatefulWidget {const Root({super.key});@override State<Root> createState()=>_RootState();}
+class _RootState extends State<Root>{final api=PartnerApi();bool loading=true;bool logged=false;
+ @override void initState(){super.initState();api.restore().then((v){if(mounted)setState((){logged=v;loading=false;});});}
+ @override Widget build(BuildContext context)=>loading?const Scaffold(body:Center(child:CircularProgressIndicator())):logged?Home(api:api,onLogout:()async{await api.logout();setState(()=>logged=false);}):Login(api:api,onLogin:()=>setState(()=>logged=true));
+}
+class Login extends StatefulWidget {
+  final PartnerApi api;
+  final VoidCallback onLogin;
+
+  const Login({super.key, required this.api, required this.onLogin});
+
+  @override
+  State<Login> createState() => _LoginState();
+}
+
+class _LoginState extends State<Login> {
+  final user = TextEditingController();
+  final pass = TextEditingController();
+  bool remember = true;
+  bool busy = false;
+  bool hidden = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.rememberedUsername().then((value) {
+      if (mounted) user.text = value;
+    });
+  }
+
+  @override
+  void dispose() {
+    user.dispose();
+    pass.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.api.login(user.text.trim(), pass.text, remember);
+      if (mounted) widget.onLogin();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(25),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 470),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 205,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: mint,
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: 25,
+                          top: 20,
+                          child: Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 132,
+                            color: sea.withValues(alpha: .14),
+                          ),
+                        ),
+                        const Positioned(
+                          left: 24,
+                          top: 30,
+                          child: Text('SOFTCREATION',
+                            style: TextStyle(fontWeight: FontWeight.w900,
+                              color: sea, letterSpacing: 1.6)),
+                        ),
+                        const Positioned(
+                          left: 24,
+                          bottom: 28,
+                          child: Text('Business made\nsimple.',
+                            style: TextStyle(fontWeight: FontWeight.w900,
+                              fontSize: 34, height: 1.05)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  const Text('Welcome back',
+                    style: TextStyle(fontSize: 31, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  const Text('Approved prices. Easy ordering. Reliable delivery.',
+                    style: TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 27),
+                  TextField(
+                    controller: user,
+                    decoration: const InputDecoration(labelText: 'Username',
+                      prefixIcon: Icon(Icons.person_outline_rounded)),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: pass,
+                    obscureText: hidden,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => hidden = !hidden),
+                        icon: Icon(hidden ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: remember,
+                        activeColor: sea,
+                        onChanged: (v) => setState(() => remember = v ?? true),
+                      ),
+                      const Text('Remember me'),
+                    ],
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(error!, style: const TextStyle(color: Colors.red)),
+                    ),
+                  ElevatedButton(
+                    onPressed: busy ? null : _signIn,
+                    child: busy
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Sign in  →'),
+                  ),
+                  const SizedBox(height: 23),
+                  const Center(
+                    child: Text('Authorized Softcreation partners only',
+                      style: TextStyle(color: Colors.black45, fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+class Home extends StatefulWidget{final PartnerApi api;final VoidCallback onLogout;const Home({super.key,required this.api,required this.onLogout});@override State<Home> createState()=>_HomeState();}
+class _HomeState extends State<Home>{int tab=0;String search='';bool busy=true;String? error;List customers=[],items=[],orders=[],requests=[];String customerId='';final Map<String,int> cart={};
+@override void initState(){super.initState();refresh();}
+Future<void> refresh()async{setState((){busy=true;error=null;});try{
+ final c=await widget.api.call('customers');customers=List.from(c['customers']??[]);if(customers.isNotEmpty){customerId=customers.any((x)=>x['id']==customerId)?customerId:customers.first['id'].toString();await loadItems();}
+ final o=await widget.api.call('orders');orders=List.from(o['orders']??[]);final q=await widget.api.call('requests');requests=List.from(q['requests']??[]);
+}catch(e){error=e.toString();}finally{if(mounted)setState(()=>busy=false);}}
+Future<void> loadItems()async{final r=await widget.api.call('prices',{'customerId':customerId});if(mounted)setState((){items=List.from(r['items']??[]);cart.clear();});}
+int get cartCount=>cart.values.fold(0,(a,b)=>a+b);double get cartTotal=>items.fold(0.0,(a,x)=>a+(cart[x['key']]??0)*(num.tryParse('${x['price']}')?.toDouble()??0));
+@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(backgroundColor:const Color(0xFFF8FAF7),title:const Text('Softcreation',style:TextStyle(fontWeight:FontWeight.w900,color:sea)),actions:[IconButton(tooltip:'Refresh',onPressed:refresh,icon:const Icon(Icons.refresh_rounded)),IconButton(tooltip:'Sign out',onPressed:widget.onLogout,icon:const Icon(Icons.logout_rounded))]),
+ body:busy?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!,textAlign:TextAlign.center),TextButton(onPressed:refresh,child:const Text('Retry'))]))):IndexedStack(index:tab,children:[_catalog(),_orders(),_requests(),_profile()]),
+ bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const [NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Prices'),NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),NavigationDestination(icon:Icon(Icons.request_page_outlined),label:'Requests'),NavigationDestination(icon:Icon(Icons.person_outline_rounded),label:'Account')]));
+Widget _catalog(){final filtered=items.where((x)=>'${x['desc']} ${x['size']} ${x['material']}'.toLowerCase().contains(search.toLowerCase())).toList();return RefreshIndicator(onRefresh:refresh,child:ListView(padding:const EdgeInsets.fromLTRB(20,7,20,110),children:[
+ Container(padding:const EdgeInsets.all(23),decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(28)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('YOUR APPROVED CATALOG',style:TextStyle(fontWeight:FontWeight.bold,color:sea,fontSize:11,letterSpacing:1.5)),const SizedBox(height:10),const Text('Find what your business needs.',style:TextStyle(fontWeight:FontWeight.w900,fontSize:27,height:1.15)),const SizedBox(height:8),Text('${items.length} approved products',style:const TextStyle(color:Colors.black54)),const SizedBox(height:16),const Row(children:[Icon(Icons.local_offer_outlined,color:sea),SizedBox(width:8),Text('Special pricing for your account')])])),const SizedBox(height:19),
+ if(customers.length>1) DropdownButtonFormField<String>(initialValue:customerId,decoration:const InputDecoration(labelText:'Customer'),items:customers.map<DropdownMenuItem<String>>((c)=>DropdownMenuItem(value:c['id'].toString(),child:Text(c['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)async{if(v!=null){customerId=v;await loadItems();}}),
+ const SizedBox(height:13),TextField(onChanged:(v)=>setState(()=>search=v),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search labels, printers, ribbons...')),
+ const SizedBox(height:18),Text('Approved prices',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),const SizedBox(height:10),
+ if(filtered.isEmpty)const Padding(padding:EdgeInsets.all(30),child:Center(child:Text('No approved products for this customer.'))),
+ ...filtered.map((x){final key=x['key'].toString(),qty=cart[key]??0;return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(bottom:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22)),child:Padding(padding:const EdgeInsets.all(13),child:Row(children:[Container(width:72,height:88,decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(17)),child:Icon(_iconFor(x),color:sea,size:35)),const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${x['desc']}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15),maxLines:2,overflow:TextOverflow.ellipsis),Text('${x['size']??''}  ${x['material']??''}',style:const TextStyle(color:Colors.black45,fontSize:11),maxLines:2),const SizedBox(height:7),Text(money.format(x['price']),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),Text('per ${x['unit']??'unit'}',style:const TextStyle(fontSize:11,color:Colors.black45))])),Column(children:[_circle(Icons.add,()=>setState(()=>cart[key]=qty+1)),Text('$qty',style:const TextStyle(fontWeight:FontWeight.bold)),_circle(Icons.remove,()=>setState((){if(qty>0)cart[key]=qty-1;}))])])));}),
+ if(cartCount>0) Padding(padding:const EdgeInsets.only(top:12),child:ElevatedButton(onPressed:_checkout,child:Text('Review cart ($cartCount)  ·  ${money.format(cartTotal)}')))
+ ]));}
+IconData _iconFor(dynamic x){final s='${x['kind']} ${x['desc']}'.toLowerCase();if(s.contains('printer'))return Icons.print_rounded;if(s.contains('scanner'))return Icons.qr_code_scanner;if(s.contains('ribbon'))return Icons.layers_outlined;if(s.contains('paper'))return Icons.receipt_long;return Icons.sell_outlined;}
+Widget _circle(IconData icon,VoidCallback cb)=>InkWell(onTap:cb,borderRadius:BorderRadius.circular(50),child:Container(width:34,height:34,decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(50)),child:Icon(icon,size:18)));
+Future<void> _checkout()async{final ref=TextEditingController(),name=TextEditingController(),phone=TextEditingController(),address=TextEditingController(),notes=TextEditingController(),need=TextEditingController();final selected=items.where((x)=>(cart[x['key']]??0)>0).toList();final ok=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:Colors.white,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(30))),builder:(ctx)=>Padding(padding:EdgeInsets.fromLTRB(20,25,20,MediaQuery.viewInsetsOf(ctx).bottom+25),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Review your order',style:TextStyle(fontSize:26,fontWeight:FontWeight.w900)),Text('$cartCount items · ${money.format(cartTotal)}'),const SizedBox(height:14),...selected.map((x)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${cart[x['key']]} × ${x['desc']}'))),const SizedBox(height:12),TextField(controller:ref,decoration:const InputDecoration(labelText:'Customer PO / reference')),const SizedBox(height:8),TextField(controller:need,decoration:const InputDecoration(labelText:'Required date (YYYY-MM-DD)')),const SizedBox(height:8),TextField(controller:name,decoration:const InputDecoration(labelText:'Recipient name *')),const SizedBox(height:8),TextField(controller:phone,decoration:const InputDecoration(labelText:'Contact number *')),const SizedBox(height:8),TextField(controller:address,minLines:2,maxLines:3,decoration:const InputDecoration(labelText:'Delivery address *')),const SizedBox(height:8),TextField(controller:notes,decoration:const InputDecoration(labelText:'Instructions')),const SizedBox(height:18),ElevatedButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit order'))]))));
+ if(ok!=true)return;
+ if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty){_msg('Fill recipient, phone, and delivery address.');return;}
+ try{await widget.api.call('submit_order',{'customerId':customerId,'customerRef':ref.text,'needDate':need.text,'recipient':name.text,'phone':phone.text,'address':address.text,'note':notes.text,'lines':selected.map((x)=>{'key':x['key'],'qty':cart[x['key']]}).toList()});cart.clear();_msg('Order submitted');await refresh();setState(()=>tab=1);}catch(e){_msg(e.toString());}}
+Widget _orders()=>RefreshIndicator(onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(20),children:[const Text('My orders',style:TextStyle(fontSize:28,fontWeight:FontWeight.w900)),const SizedBox(height:12),if(orders.isEmpty)const Text('No orders yet.'),...orders.map((o)=>_tile('${o['soNo']??'Sales order'}','${o['customerName']??''}  •  ${money.format(o['total']??0)}','${o['erpStatus']??'Pending'}'))]));
+Widget _requests()=>RefreshIndicator(onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(20),children:[const Text('Quotation requests',style:TextStyle(fontSize:28,fontWeight:FontWeight.w900)),const SizedBox(height:12),ElevatedButton(onPressed:_request,child:const Text('+ Request a quotation')),const SizedBox(height:15),if(requests.isEmpty)const Text('No requests yet.'),...requests.map((r)=>_tile('${r['requestNo']??'Request'}','${r['customerName']??''}  •  ${r['description']??''}','${r['status']??'Pending'}'))]));
+Future<void> _request()async{final c=TextEditingController(),d=TextEditingController(),q=TextEditingController(),note=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('New quotation request'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:c,decoration:const InputDecoration(labelText:'Customer / company *')),const SizedBox(height:8),TextField(controller:d,maxLines:3,decoration:const InputDecoration(labelText:'Product / specifications *')),const SizedBox(height:8),TextField(controller:q,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Quantity *')),const SizedBox(height:8),TextField(controller:note,decoration:const InputDecoration(labelText:'Notes'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit'))]));if(ok!=true)return;if(c.text.trim().isEmpty||d.text.trim().isEmpty||int.tryParse(q.text)==null){_msg('Enter all required fields.');return;}try{await widget.api.call('submit_request',{'customerName':c.text,'description':d.text,'quantity':int.parse(q.text),'note':note.text});_msg('Request submitted');await refresh();}catch(e){_msg(e.toString());}}
+Widget _tile(String title,String subtitle,String status)=>Card(elevation:0,color:Colors.white,margin:const EdgeInsets.only(bottom:12),child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:6),Text(subtitle,style:const TextStyle(color:Colors.black54)),const SizedBox(height:7),Text(status,style:const TextStyle(color:sea,fontWeight:FontWeight.bold))])));
+Widget _profile()=>ListView(padding:const EdgeInsets.all(22),children:[const CircleAvatar(radius:36,backgroundColor:mint,child:Icon(Icons.person,size:35,color:sea)),const SizedBox(height:14),Center(child:Text('${widget.api.user?['display']??''}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:25))),Center(child:Text('${widget.api.user?['username']??''}',style:const TextStyle(color:Colors.black54))),const SizedBox(height:30),_tile('Partner access','Approved Prices · Orders · Quotations','Active'),const SizedBox(height:12),ElevatedButton(onPressed:widget.onLogout,child:const Text('Sign out'))]);
+void _msg(String message){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
+}
