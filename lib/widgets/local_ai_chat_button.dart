@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -470,14 +471,17 @@ class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
     final isDark = widget.isDark;
     const primary = Color(0xFF079C9F);
     final bg = isDark ? const Color(0xFF111C18) : Colors.white;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final media = MediaQuery.of(context);
+    final viewInsetsBottom = media.viewInsets.bottom;
+    final navBarBottom = media.viewPadding.bottom;
+    final bottomClearance = math.max(viewInsetsBottom, navBarBottom);
 
-    final screenH = MediaQuery.of(context).size.height;
-    final sheetH = (screenH * 0.88 - bottomInset).clamp(300.0, screenH * 0.92);
+    final screenH = media.size.height;
+    final sheetH = (screenH * 0.86 - bottomClearance).clamp(300.0, screenH * 0.90);
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 140),
-      padding: EdgeInsets.only(bottom: bottomInset),
+      padding: EdgeInsets.only(bottom: bottomClearance),
       child: Container(
         height: sheetH,
         decoration: BoxDecoration(
@@ -739,47 +743,56 @@ class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
               ),
             ),
 
-            // Input bar
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0E1714) : const Color(0xFFFAFDFB),
-                border: Border(
-                  top: BorderSide(
-                    color: isDark ? const Color(0xFF233831) : const Color(0xFFE2E8F0),
+            // Input bar (always above device nav bar & keyboard)
+            SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0E1714) : const Color(0xFFFAFDFB),
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark ? const Color(0xFF233831) : const Color(0xFFE2E8F0),
+                    ),
                   ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _inputCtrl,
-                      enabled: !_sending,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: 'Ask SoftCreation AI...',
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _inputCtrl,
+                        readOnly: false,
+                        enabled: !_sending,
+                        keyboardType: TextInputType.text,
+                        textInputAction: TextInputAction.send,
+                        minLines: 1,
+                        maxLines: 3,
+                        onSubmitted: (_) => _send(),
+                        decoration: InputDecoration(
+                          hintText: 'Type your question for SoftCreation AI...',
+                          isDense: true,
+                          filled: true,
+                          fillColor: isDark ? const Color(0xFF16241F) : Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _sending ? null : () => _send(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: _sending ? null : () => _send(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Icon(Icons.send_rounded, size: 18),
                     ),
-                    child: const Icon(Icons.send_rounded, size: 18),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
