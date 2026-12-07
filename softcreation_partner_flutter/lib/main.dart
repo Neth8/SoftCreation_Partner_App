@@ -4248,6 +4248,93 @@ class _HomeState extends State<Home> {
     return const Color(0xFF1E8276);
   }
 
+  Future<void> _openAttachedInvoice(dynamic data) async {
+    final att = data['invoiceAttachment'];
+    if (att is! Map) {
+      _msg('No invoice file is attached to this order yet.');
+      return;
+    }
+    final url = '${att['url'] ?? ''}'.trim();
+    final dataUrl = '${att['dataUrl'] ?? ''}'.trim();
+    final fileName = '${att['fileName'] ?? 'Invoice'}'.trim();
+
+    if (url.isNotEmpty) {
+      final uri = Uri.tryParse(url);
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    }
+
+    if (dataUrl.startsWith('data:image/') && dataUrl.contains(',')) {
+      try {
+        final b64 = dataUrl.split(',').last;
+        final bytes = base64Decode(b64);
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => Dialog(
+            insetPadding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.receipt_long_rounded, color: Color(0xFF0F766E)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          fileName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.72),
+                  child: InteractiveViewer(
+                    child: Image.memory(bytes, fit: BoxFit.contain),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ),
+          ),
+        );
+        return;
+      } catch (e) {
+        _msg('Could not preview invoice image: $e');
+        return;
+      }
+    }
+
+    if (dataUrl.startsWith('data:application/pdf') && dataUrl.contains(',')) {
+      try {
+        final b64 = dataUrl.split(',').last;
+        final bytes = base64Decode(b64);
+        final safeName = fileName.toLowerCase().endsWith('.pdf') ? fileName : '$fileName.pdf';
+        final outFile = File('${Directory.systemTemp.path}${Platform.pathSeparator}$safeName');
+        await outFile.writeAsBytes(bytes, flush: true);
+        _msg('Invoice PDF saved locally: $safeName');
+        return;
+      } catch (e) {
+        _msg('Could not open invoice PDF: $e');
+        return;
+      }
+    }
+
+    _msg('Invoice file link is unavailable for this order.');
+  }
+
   Widget _orderCard(dynamic data, int index) {
     final isDark = widget.isDark;
     final status = _value(data['status'] ?? data['erpStatus'], 'Confirmed');
@@ -4264,6 +4351,9 @@ class _HomeState extends State<Home> {
     final courierName = _value(data['courierName']);
     final hasCourierCharge = courierCharge > 0;
     final invoiceNo = _value(data['invoiceNo'] ?? data['invoice_no']);
+    final hasInvoiceFile = data['invoiceAttachment'] is Map &&
+        ('${data['invoiceAttachment']['url'] ?? ''}'.trim().isNotEmpty ||
+            '${data['invoiceAttachment']['dataUrl'] ?? ''}'.trim().isNotEmpty);
 
     return TweenAnimationBuilder<double>(
       duration: Duration(milliseconds: 280 + (index % 8) * 35),
@@ -4273,9 +4363,14 @@ class _HomeState extends State<Home> {
         offset: Offset(0, 16 * (1.0 - anim)),
         child: Opacity(opacity: anim, child: child),
       ),
-      child: Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _showOrderDetails(data),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -4398,23 +4493,31 @@ class _HomeState extends State<Home> {
               if (invoiceNo.isNotEmpty || data['invoiceAttachment'] is Map || courierCharge > 0 || courierTracking.isNotEmpty || receiptList.isNotEmpty || data['poAttachment'] is Map) ...[
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 6, children: [
-                  if (invoiceNo.isNotEmpty || data['invoiceAttachment'] is Map)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F766E),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.check_circle_rounded, size: 13, color: Colors.white),
-                          const SizedBox(width: 4),
-                          Text(
-                            invoiceNo.isNotEmpty ? 'Invoice Details - Attached (#$invoiceNo)' : 'Invoice Details - Attached',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
-                          ),
-                        ],
+                  if (invoiceNo.isNotEmpty || hasInvoiceFile)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: hasInvoiceFile ? () => _openAttachedInvoice(data) : null,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F766E),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.check_circle_rounded, size: 13, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              invoiceNo.isNotEmpty ? 'Invoice Details - Attached (#$invoiceNo)' : 'Invoice Details - Attached',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                            ),
+                            if (hasInvoiceFile) ...[
+                              const SizedBox(width: 5),
+                              const Icon(Icons.download_rounded, size: 13, color: Colors.white),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   if (courierCharge > 0 || courierTracking.isNotEmpty)
@@ -4495,6 +4598,23 @@ class _HomeState extends State<Home> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
+                if (hasInvoiceFile) ...[
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    onPressed: () => _openAttachedInvoice(data),
+                    icon: const Icon(Icons.receipt_long_rounded, size: 14),
+                    label: const Text('Get Invoice', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0D9488),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 34),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      elevation: 1,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
                 // Tracking button (strictly shown only when tracking number is assigned)
                 if (courierTracking.isNotEmpty) ...[
                   const SizedBox(width: 8),
@@ -4573,6 +4693,42 @@ class _HomeState extends State<Home> {
         ]),
       ),
     ),
+            // Prominent Tracking button outside the card when tracking is added
+            if (courierTracking.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => CityPakTrackingDialog.show(
+                    context,
+                    trackingNumber: courierTracking,
+                    orderNo: soNo,
+                    customerName: _value(data['customerName']),
+                    courierName: courierName.isNotEmpty ? courierName : 'CityPak Courier',
+                    courierCharge: courierCharge > 0 ? courierCharge : null,
+                    deliveryAddress: _value(data['shipTo'] is Map ? data['shipTo']['address'] : ''),
+                  ),
+                  icon: const Icon(Icons.local_shipping_rounded, size: 17),
+                  label: Text(
+                    'Track Delivery • ${courierName.isNotEmpty ? courierName : 'CityPak'} (#$courierTracking)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F766E),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    elevation: 1,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -4733,7 +4889,7 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.4';
+  static const String _partnerAppVersion = '1.0.5';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   static const MethodChannel _appUpdaterChannel = MethodChannel('app_updater');
   bool _checkingUpdate = false;
