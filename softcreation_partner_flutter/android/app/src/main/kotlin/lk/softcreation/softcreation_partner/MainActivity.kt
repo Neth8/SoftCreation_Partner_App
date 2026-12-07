@@ -37,7 +37,14 @@ class MainActivity : FlutterActivity() {
                             result.success("PERMISSION_REQUIRED")
                             return@setMethodCallHandler
                         }
-                        val file = File(path)
+                        val srcFile = File(path)
+                        val file = if (srcFile.canonicalPath.startsWith(cacheDir.canonicalPath)) {
+                            srcFile
+                        } else {
+                            val dest = File(cacheDir, srcFile.name)
+                            srcFile.copyTo(dest, overwrite = true)
+                            dest
+                        }
                         val apkUri = FileProvider.getUriForFile(
                             this,
                             "$packageName.fileprovider",
