@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
@@ -4732,8 +4733,9 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.3';
+  static const String _partnerAppVersion = '1.0.4';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
+  static const MethodChannel _appUpdaterChannel = MethodChannel('app_updater');
   bool _checkingUpdate = false;
 
   String _buildAiLiveContext() {
@@ -4794,37 +4796,158 @@ class _HomeState extends State<Home> {
           }
         }
         final hasNewer = tag.isNotEmpty && _compareSemver(tag, _partnerAppVersion) > 0;
+        bool downloading = false;
+        double progress = 0.0;
+        String statusText = '';
+        String? downloadedApkPath;
+        String? dlError;
+
         await showDialog<void>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(hasNewer ? 'Update Available ($tag)' : 'App is Up to Date'),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Installed version: v$_partnerAppVersion'),
-                  Text('Latest GitHub release: ${tag.isNotEmpty ? tag : 'v$_partnerAppVersion'}'),
-                  if (notes.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    const Text('Release Notes:', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(notes, style: const TextStyle(fontSize: 12.5)),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-              ElevatedButton.icon(
-                onPressed: () async {
-                  Navigator.pop(ctx);
+          barrierDismissible: true,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDlg) {
+              Future<void> triggerInstall(String path) async {
+                try {
+                  final res = await _appUpdaterChannel.invokeMethod<String>(
+                    'installApk',
+                    {'path': path},
+                  );
+                  if (res == 'PERMISSION_REQUIRED') {
+                    setDlg(() {
+                      statusText =
+                          'Enable "Allow from this source" for SoftCreation Partner, then tap "Install Update" again.';
+                    });
+                  } else {
+                    setDlg(() {
+                      statusText = 'Installer opened. Follow the prompt to finish updating.';
+                    });
+                  }
+                } catch (e) {
+                  setDlg(() => dlError = 'Could not open installer: $e');
+                }
+              }
+
+              Future<void> downloadAndInstall() async {
+                if (!downloadUrl.toLowerCase().endsWith('.apk') || !Platform.isAndroid) {
                   await launchUrl(Uri.parse(downloadUrl), mode: LaunchMode.externalApplication);
-                },
-                icon: const Icon(Icons.download_rounded, size: 18),
-                label: Text(hasNewer ? 'Download Update' : 'Open Releases'),
-              ),
-            ],
+                  return;
+                }
+                if (downloadedApkPath != null && await File(downloadedApkPath!).exists()) {
+                  await triggerInstall(downloadedApkPath!);
+                  return;
+                }
+                setDlg(() {
+                  downloading = true;
+                  progress = 0.0;
+                  dlError = null;
+                  statusText = 'Starting download...';
+                });
+                final client = http.Client();
+                IOSink? sink;
+                try {
+                  final res = await client
+                      .send(http.Request('GET', Uri.parse(downloadUrl)))
+                      .timeout(const Duration(seconds: 30));
+                  if (res.statusCode != 200) {
+                    throw Exception('HTTP ${res.statusCode}');
+                  }
+                  final total = res.contentLength ?? 0;
+                  final path =
+                      '${Directory.systemTemp.path}${Platform.pathSeparator}SoftCreation-Partner-$tag.apk';
+                  final file = File(path);
+                  if (await file.exists()) await file.delete();
+                  sink = file.openWrite();
+                  int received = 0;
+                  await for (final chunk in res.stream) {
+                    sink.add(chunk);
+                    received += chunk.length;
+                    final mbDone = (received / (1024 * 1024)).toStringAsFixed(1);
+                    final mbTot = total > 0 ? (total / (1024 * 1024)).toStringAsFixed(1) : '?';
+                    setDlg(() {
+                      progress = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+                      statusText = total > 0
+                          ? 'Downloading... ${(progress * 100).toStringAsFixed(0)}% ($mbDone / $mbTot MB)'
+                          : 'Downloading... $mbDone MB';
+                    });
+                  }
+                  await sink.flush();
+                  await sink.close();
+                  sink = null;
+                  setDlg(() {
+                    downloadedApkPath = path;
+                    downloading = false;
+                    progress = 1.0;
+                    statusText = 'Download complete. Opening installer...';
+                  });
+                  await triggerInstall(path);
+                } catch (e) {
+                  try {
+                    await sink?.close();
+                  } catch (_) {}
+                  setDlg(() {
+                    downloading = false;
+                    dlError = 'Download failed: $e';
+                  });
+                } finally {
+                  client.close();
+                }
+              }
+
+              return AlertDialog(
+                title: Text(hasNewer ? 'Update Available ($tag)' : 'App is Up to Date'),
+                content: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Installed version: v$_partnerAppVersion'),
+                      Text('Latest GitHub release: ${tag.isNotEmpty ? tag : 'v$_partnerAppVersion'}'),
+                      if (notes.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        const Text('Release Notes:', style: TextStyle(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(notes, style: const TextStyle(fontSize: 12.5)),
+                      ],
+                      if (downloading || statusText.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        if (downloading)
+                          LinearProgressIndicator(value: progress > 0 ? progress : null),
+                        const SizedBox(height: 6),
+                        Text(statusText, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                      if (dlError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(dlError!, style: const TextStyle(fontSize: 12, color: Color(0xFFC92A2A))),
+                      ],
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: downloading ? null : () => Navigator.pop(ctx),
+                    child: const Text('Close'),
+                  ),
+                  if (!downloading)
+                    ElevatedButton.icon(
+                      onPressed: downloadAndInstall,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 42),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
+                      icon: Icon(
+                        downloadedApkPath != null ? Icons.install_mobile_rounded : Icons.download_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        downloadedApkPath != null
+                            ? 'Install Update'
+                            : (hasNewer ? 'Update Now' : 'Reinstall $tag'),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         );
       } else {
