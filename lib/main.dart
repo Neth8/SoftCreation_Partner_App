@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -4327,12 +4328,30 @@ class _HomeState extends State<Home> {
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                   ),
                 ),
-                if (isCancelled)
-                  Container(
+                Builder(builder: (_) {
+                  final rawStatus = _value(data['status'], isCancelled ? 'Cancelled' : 'Confirmed');
+                  final sLow = rawStatus.toLowerCase();
+                  Color bg = const Color(0xFF0F766E);
+                  if (isCancelled || sLow.contains('cancel')) {
+                    bg = const Color(0xFFC92A2A);
+                  } else if (sLow.contains('deliver') || sLow.contains('complet')) {
+                    bg = const Color(0xFF15803D);
+                  } else if (sLow.contains('dispatch')) {
+                    bg = const Color(0xFF0284C7);
+                  } else if (sLow.contains('prod') || sLow.contains('hold') || sLow.contains('pend')) {
+                    bg = const Color(0xFFD97706);
+                  } else if (sLow.contains('ready')) {
+                    bg = const Color(0xFF7C3AED);
+                  }
+                  return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: const Color(0xFFC92A2A), borderRadius: BorderRadius.circular(8)),
-                    child: const Text('CANCELLED', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
-                  ),
+                    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      rawStatus.toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                    ),
+                  );
+                }),
               ]),
               const SizedBox(height: 5),
               Text(
@@ -4375,27 +4394,83 @@ class _HomeState extends State<Home> {
                   Text('• ERP: ${_value(data['erpSONo'])}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ],
               ]),
-              if (invoiceNo.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D9488).withValues(alpha: isDark ? 0.22 : 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF0D9488).withValues(alpha: isDark ? 0.45 : 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.receipt_long_rounded, size: 12, color: Color(0xFF0D9488)),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Invoice: #$invoiceNo',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0D9488)),
+              if (invoiceNo.isNotEmpty || data['invoiceAttachment'] is Map || courierCharge > 0 || courierTracking.isNotEmpty || receiptList.isNotEmpty || data['poAttachment'] is Map) ...[
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  if (invoiceNo.isNotEmpty || data['invoiceAttachment'] is Map)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F766E),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ],
-                  ),
-                ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.check_circle_rounded, size: 13, color: Colors.white),
+                          const SizedBox(width: 4),
+                          Text(
+                            invoiceNo.isNotEmpty ? 'Invoice Details - Attached (#$invoiceNo)' : 'Invoice Details - Attached',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (courierCharge > 0 || courierTracking.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0284C7),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.local_shipping_rounded, size: 13, color: Colors.white),
+                          const SizedBox(width: 4),
+                          Text(
+                            courierCharge > 0 ? 'Courier Fee - Added (${money.format(courierCharge)})' : 'Courier Fee - Added',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (receiptList.isNotEmpty)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => _viewOrderReceipt(data, 0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF15803D),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.verified_rounded, size: 13, color: Colors.white),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Receipt - Attached${receiptList.length > 1 ? ' (${receiptList.length})' : ''}',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.visibility_rounded, size: 12, color: Colors.white),
+                        ]),
+                      ),
+                    ),
+                  if (data['poAttachment'] is Map)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF475569),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.attach_file, size: 13, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Text('PO - Attached', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                      ]),
+                    ),
+                ]),
               ],
               if (courierTracking.isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -4406,60 +4481,6 @@ class _HomeState extends State<Home> {
                     '${courierName.isNotEmpty ? courierName : 'Courier'}: $courierTracking',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF26C4AF) : sea),
                   ),
-                ]),
-              ],
-              if (data['poAttachment'] is Map || data['invoiceAttachment'] is Map || receiptList.isNotEmpty) ...[
-                const SizedBox(height: 9),
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  if (data['poAttachment'] is Map)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.withValues(alpha: .15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.attach_file, size: 14),
-                        const SizedBox(width: 4),
-                        Text(_value(data['poAttachment']['fileName'], 'PO File'), style: const TextStyle(fontSize: 11)),
-                      ]),
-                    ),
-                  if (data['invoiceAttachment'] is Map)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.withValues(alpha: .15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.picture_as_pdf_outlined, size: 14),
-                        const SizedBox(width: 4),
-                        Text(_value(data['invoiceAttachment']['fileName'], 'Invoice PDF'), style: const TextStyle(fontSize: 11)),
-                      ]),
-                    ),
-                  if (receiptList.isNotEmpty)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => _viewOrderReceipt(data, 0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: (isDark ? const Color(0xFF26C4AF) : sea).withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: (isDark ? const Color(0xFF26C4AF) : sea).withValues(alpha: .35)),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.credit_card_rounded, size: 14, color: isDark ? const Color(0xFF26C4AF) : sea),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Receipt: ${_value(receiptList[0]['fileName'], 'Attached')}${receiptList.length > 1 ? ' (+${receiptList.length - 1})' : ''}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF26C4AF) : sea),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.visibility_rounded, size: 12, color: isDark ? const Color(0xFF26C4AF) : sea),
-                        ]),
-                      ),
-                    ),
                 ]),
               ],
               const SizedBox(height: 12),
@@ -4711,8 +4732,8 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.0';
-  static const String _githubRepoSlug = 'Neth8/SoftCreation_Partner_App';
+  static const String _partnerAppVersion = '1.0.1';
+  static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   bool _checkingUpdate = false;
 
   String _buildAiLiveContext() {
@@ -6287,6 +6308,104 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
   String? selectedSupplyId;
   int selectedRepeatIndex = 0;
 
+  // Brylix ERP Live Stock Check state
+  static const String _erpStockEndpoint = 'https://qyxgamverzdmhtvezbft.supabase.co/functions/v1/erp-stock-search';
+  static const String _erpAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF5eGdhbXZlcnpkbWh0dmV6YmZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc4NjUwMDgsImV4cCI6MjA4MzQ0MTAwOH0.HQhMiD8DwMHMoHj0JtVIXCXhJArfiNnwMfz3a8Z5jyk';
+  Timer? _erpDebounce;
+  bool _labelErpLoading = false;
+  double? _labelErpStockQty;
+  String? _labelErpMatchName;
+  String _lastErpQueryKey = '';
+
+  Future<Map<String, dynamic>?> _queryBrylixErpStock(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return null;
+    try {
+      final res = await http
+          .post(
+            Uri.parse(_erpStockEndpoint),
+            headers: const {
+              'Content-Type': 'application/json',
+              'apikey': _erpAnonKey,
+              'Authorization': 'Bearer $_erpAnonKey',
+            },
+            body: jsonEncode({'q': q, 'branch_id': 2}),
+          )
+          .timeout(const Duration(seconds: 7));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final list = (decoded is Map && decoded['data'] is List) ? decoded['data'] as List : const [];
+        if (list.isEmpty) return {'qty': 0.0, 'name': ''};
+        double bestQty = 0.0;
+        String bestName = '';
+        for (final row in list) {
+          if (row is Map) {
+            final sq = double.tryParse('${row['stock_quantity'] ?? 0}') ?? 0.0;
+            if (sq > bestQty || bestName.isEmpty) {
+              bestQty = sq;
+              bestName = '${row['name'] ?? ''}'.trim();
+            }
+          }
+        }
+        return {'qty': bestQty, 'name': bestName};
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  void _scheduleLabelErpCheck() {
+    _erpDebounce?.cancel();
+    _erpDebounce = Timer(const Duration(milliseconds: 550), () {
+      _checkLabelErpStock();
+    });
+  }
+
+  Future<void> _checkLabelErpStock() async {
+    final w = (double.tryParse(labelWidth.text.trim()) ?? 38.0);
+    final h = (double.tryParse(labelHeight.text.trim()) ?? 25.0);
+    final wStr = w.truncateToDouble() == w ? '${w.toInt()}' : '$w';
+    final hStr = h.truncateToDouble() == h ? '${h.toInt()}' : '$h';
+    final queryKey = '${wStr}x$hStr|$labelMaterial|${labelUps}UP';
+    if (queryKey == _lastErpQueryKey && _labelErpStockQty != null) return;
+    _lastErpQueryKey = queryKey;
+    if (mounted) setState(() => _labelErpLoading = true);
+    var hit = await _queryBrylixErpStock('${wStr}x$hStr $labelMaterial');
+    if (hit == null || ((hit['qty'] as double?) ?? 0) <= 0 && (hit['name'] as String? ?? '').isEmpty) {
+      hit = await _queryBrylixErpStock('${wStr}x$hStr');
+    }
+    if (!mounted) return;
+    setState(() {
+      _labelErpLoading = false;
+      _labelErpStockQty = (hit?['qty'] as double?) ?? 0.0;
+      _labelErpMatchName = (hit?['name'] as String?) ?? '';
+    });
+  }
+
+  Future<void> _checkCartItemErpStock(Map<String, dynamic> cartItem) async {
+    final desc = '${cartItem['desc'] ?? ''}'.trim();
+    final size = '${cartItem['size'] ?? ''}'.trim();
+    final mat = '${cartItem['material'] ?? ''}'.trim();
+    String q = '';
+    if (cartItem['kind'] == 'label') {
+      final cleanSize = size.replaceAll('mm', '').replaceAll(' ', '');
+      q = '$cleanSize $mat'.trim();
+    } else {
+      q = '$desc $size'.trim();
+    }
+    if (q.isEmpty) return;
+    var hit = await _queryBrylixErpStock(q);
+    if ((hit == null || ((hit['qty'] as double?) ?? 0) <= 0 && (hit['name'] as String? ?? '').isEmpty) && cartItem['kind'] == 'label') {
+      final cleanSize = size.replaceAll('mm', '').replaceAll(' ', '');
+      hit = await _queryBrylixErpStock(cleanSize);
+    }
+    if (!mounted) return;
+    setState(() {
+      cartItem['erpStockQty'] = (hit?['qty'] as double?) ?? 0.0;
+      cartItem['erpStockName'] = (hit?['name'] as String?) ?? '';
+      cartItem['erpChecked'] = true;
+    });
+  }
+
   static const Map<String, double> _materialRates = {
     'TT': 148.0,
     'ELP HYBRID': 176.0,
@@ -6337,14 +6456,23 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
     deliveryContact1.text = '';
     deliveryContact2.text = '';
 
-    // Listen to changes to auto-update calculations
-    labelWidth.addListener(() => setState(() {}));
-    labelHeight.addListener(() => setState(() {}));
+    // Listen to changes to auto-update calculations & Brylix ERP stock
+    labelWidth.addListener(() {
+      setState(() {});
+      _scheduleLabelErpCheck();
+    });
+    labelHeight.addListener(() {
+      setState(() {});
+      _scheduleLabelErpCheck();
+    });
     labelPcs.addListener(() => setState(() {}));
+    labelQty.addListener(() => setState(() {}));
+    _scheduleLabelErpCheck();
   }
 
   @override
   void dispose() {
+    _erpDebounce?.cancel();
     _tabCtrl.dispose();
     labelWidth.dispose();
     labelHeight.dispose();
@@ -6421,31 +6549,38 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
     final rawTierName = '${tier['name'] ?? 'Approved Price'}';
     final tierDisplayName = _cleanCategoryName(rawTierName);
 
-    setState(() {
-      bpCart.add({
-        'kind': 'label',
-        'itemId': '',
-        'desc': 'ELP',
-        'size': '${w.toStringAsFixed(w.truncateToDouble() == w ? 0 : 1)}mm x ${h.toStringAsFixed(h.truncateToDouble() == h ? 0 : 1)}mm',
+    final itemMap = <String, dynamic>{
+      'kind': 'label',
+      'itemId': '',
+      'desc': 'ELP',
+      'size': '${w.toStringAsFixed(w.truncateToDouble() == w ? 0 : 1)}mm x ${h.toStringAsFixed(h.truncateToDouble() == h ? 0 : 1)}mm',
+      'material': labelMaterial,
+      'layout': '${labelUps}UP',
+      'pcs': pcs,
+      'qty': qty,
+      'unit': 'Rolls',
+      'price': unitPrice,
+      'priceTier': widget.isAdmin ? rawTierName : tierDisplayName,
+      if (_labelErpStockQty != null) 'erpStockQty': _labelErpStockQty,
+      if (_labelErpMatchName != null) 'erpStockName': _labelErpMatchName,
+      'erpChecked': _labelErpStockQty != null,
+      'specs': {
         'material': labelMaterial,
-        'layout': '${labelUps}UP',
-        'pcs': pcs,
-        'qty': qty,
-        'unit': 'Rolls',
-        'price': unitPrice,
-        'priceTier': widget.isAdmin ? rawTierName : tierDisplayName,
-        'specs': {
-          'material': labelMaterial,
-          'width': w,
-          'height': h,
-          'ups': labelUps,
-          'pcsPerRoll': pcs,
-          'core': '25 mm (1")', // Standard default barcode core
-          'remarks': labelRemarks.text.trim(),
-        },
-      });
+        'width': w,
+        'height': h,
+        'ups': labelUps,
+        'pcsPerRoll': pcs,
+        'core': '25 mm (1")', // Standard default barcode core
+        'remarks': labelRemarks.text.trim(),
+      },
+    };
+    setState(() {
+      bpCart.add(itemMap);
       isCartExpanded = true;
     });
+    if (_labelErpStockQty == null) {
+      _checkCartItemErpStock(itemMap);
+    }
 
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -6471,23 +6606,25 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
     final image = '${dev['image'] ?? dev['img'] ?? dev['imageUrl'] ?? ''}'.trim();
     final tierName = chosenTier != null ? _cleanCategoryName('${chosenTier['name'] ?? 'Approved Price'}') : 'Base Price';
 
+    final devItem = <String, dynamic>{
+      'kind': 'device',
+      'itemId': id,
+      'desc': dev['name'] ?? 'Device',
+      'size': dev['model'] ?? '',
+      'material': dev['brand'] ?? '',
+      'layout': dev['warranty'] ?? '1 Year Warranty',
+      'pcs': '',
+      'qty': qty,
+      'unit': 'Units',
+      'price': price,
+      'priceTier': tierName,
+      if (image.isNotEmpty) 'image': image,
+    };
     setState(() {
-      bpCart.add({
-        'kind': 'device',
-        'itemId': id,
-        'desc': dev['name'] ?? 'Device',
-        'size': dev['model'] ?? '',
-        'material': dev['brand'] ?? '',
-        'layout': dev['warranty'] ?? '1 Year Warranty',
-        'pcs': '',
-        'qty': qty,
-        'unit': 'Units',
-        'price': price,
-        'priceTier': tierName,
-        if (image.isNotEmpty) 'image': image,
-      });
+      bpCart.add(devItem);
       isCartExpanded = true;
     });
+    _checkCartItemErpStock(devItem);
 
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -6512,22 +6649,24 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
     final price = _priceWithTier(sup, chosenTier);
     final tierName = chosenTier != null ? _cleanCategoryName('${chosenTier['name'] ?? 'Approved Price'}') : 'Base Price';
 
+    final supItem = <String, dynamic>{
+      'kind': 'product',
+      'itemId': id,
+      'desc': sup['name'],
+      'size': sup['size'] ?? '',
+      'material': sup['material'] ?? '',
+      'layout': '',
+      'pcs': '',
+      'qty': qty,
+      'unit': sup['unit'] ?? 'Rolls',
+      'price': price,
+      'priceTier': tierName,
+    };
     setState(() {
-      bpCart.add({
-        'kind': 'product',
-        'itemId': id,
-        'desc': sup['name'],
-        'size': sup['size'] ?? '',
-        'material': sup['material'] ?? '',
-        'layout': '',
-        'pcs': '',
-        'qty': qty,
-        'unit': sup['unit'] ?? 'Rolls',
-        'price': price,
-        'priceTier': tierName,
-      });
+      bpCart.add(supItem);
       isCartExpanded = true;
     });
+    _checkCartItemErpStock(supItem);
 
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -6978,6 +7117,46 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
                         '$tier  •  $qty $unit @ LKR ${money.format(price)}',
                         style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF26C4AF) : sea),
                       ),
+                      Builder(builder: (_) {
+                        final checked = it['erpChecked'] == true;
+                        if (!checked) {
+                          return const Text(
+                            'Checking Brylix ERP stock...',
+                            style: TextStyle(fontSize: 9.5, color: Colors.grey, fontStyle: FontStyle.italic),
+                          );
+                        }
+                        final stockQty = (it['erpStockQty'] as num?)?.toDouble() ?? 0.0;
+                        final reqQty = (qty as num).toDouble();
+                        final inStock = stockQty >= reqQty && stockQty > 0;
+                        final stockText = stockQty.truncateToDouble() == stockQty
+                            ? '${stockQty.toInt()}'
+                            : stockQty.toStringAsFixed(1);
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              Icon(
+                                inStock ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                                size: 12,
+                                color: inStock ? const Color(0xFF15803D) : const Color(0xFFDC2626),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  inStock
+                                      ? 'Brylix ERP Stock: $stockText $unit available'
+                                      : 'Brylix ERP Stock: $stockText available — Needs production (request still allowed)',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: inStock ? const Color(0xFF15803D) : const Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
                     ]),
                   ),
                   Text(
@@ -7032,7 +7211,10 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
             DropdownMenuItem(value: 'HIGHSTICK', child: Text('HIGHSTICK (Strong Adhesive)', style: TextStyle(fontSize: 12.5))),
           ],
           onChanged: (v) {
-            if (v != null) setState(() => labelMaterial = v);
+            if (v != null) {
+              setState(() => labelMaterial = v);
+              _scheduleLabelErpCheck();
+            }
           },
         ),
         const SizedBox(height: 10),
@@ -7070,7 +7252,10 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
                 DropdownMenuItem(value: 4, child: Text('4 Across (4UP)', style: TextStyle(fontSize: 12.5))),
               ],
               onChanged: (v) {
-                if (v != null) setState(() => labelUps = v);
+                if (v != null) {
+                  setState(() => labelUps = v);
+                  _scheduleLabelErpCheck();
+                }
               },
             ),
           ),
@@ -7184,21 +7369,157 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
                     ],
                   ]),
                   const SizedBox(height: 3),
-                  Text(
-                    'LKR ${money.format(price)}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: isSelected ? c : (isDark ? Colors.white : ink),
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'LKR ${money.format(price)}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: isSelected ? c : (isDark ? Colors.white : ink),
+                              ),
+                            ),
+                            const Text('Per roll • VAT inclusive', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () async {
+                          final wTxt = labelWidth.text.trim().isEmpty ? '38' : labelWidth.text.trim();
+                          final hTxt = labelHeight.text.trim().isEmpty ? '25' : labelHeight.text.trim();
+                          final pTxt = labelPcs.text.trim().isEmpty ? '1000' : labelPcs.text.trim();
+                          final formatted = 'ELP Label Roll\n'
+                              'Size: ${wTxt}mm x ${hTxt}mm\n'
+                              'Material: $labelMaterial\n'
+                              'Layout: ${labelUps}UP\n'
+                              'Pieces / Roll: $pTxt\n'
+                              'Price: LKR ${price.toStringAsFixed(2)} per roll';
+                          await Clipboard.setData(ClipboardData(text: formatted));
+                          HapticFeedback.lightImpact();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Copied $name quote to clipboard'),
+                                behavior: SnackBarBehavior.floating,
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: c.withValues(alpha: isDark ? 0.25 : 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.withValues(alpha: 0.45)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.copy_rounded, size: 11, color: c),
+                              const SizedBox(width: 3),
+                              Text('Copy', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: c)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const Text('Per roll • VAT inclusive', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
                 ]),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+
+        // Brylix ERP Live Stock Banner (never blocks request)
+        Builder(builder: (_) {
+          final reqQty = int.tryParse(labelQty.text.trim()) ?? 1;
+          final stockQty = _labelErpStockQty ?? 0.0;
+          final inStock = !_labelErpLoading && _labelErpStockQty != null && stockQty >= reqQty && stockQty > 0;
+          final stockStr = stockQty.truncateToDouble() == stockQty
+              ? '${stockQty.toInt()}'
+              : stockQty.toStringAsFixed(1);
+          final bannerColor = _labelErpLoading
+              ? const Color(0xFF64748B)
+              : (inStock ? const Color(0xFF15803D) : const Color(0xFFDC2626));
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            decoration: BoxDecoration(
+              color: bannerColor.withValues(alpha: isDark ? 0.2 : 0.1),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: bannerColor.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                if (_labelErpLoading)
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(
+                    inStock ? Icons.inventory_2_rounded : Icons.precision_manufacturing_rounded,
+                    size: 16,
+                    color: bannerColor,
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _labelErpLoading
+                            ? 'Checking Brylix ERP live stock...'
+                            : inStock
+                                ? 'Brylix ERP In Stock: $stockStr Rolls available'
+                                : 'Brylix ERP Stock: $stockStr Rolls available (Requested: $reqQty)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          color: bannerColor,
+                        ),
+                      ),
+                      if (!_labelErpLoading && !inStock)
+                        Text(
+                          'Not enough stock in Brylix ERP — needs to be sent to production. You can still submit this order request.',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                          ),
+                        ),
+                      if (!_labelErpLoading && (_labelErpMatchName ?? '').isNotEmpty)
+                        Text(
+                          'ERP Item: $_labelErpMatchName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 9.5, color: isDark ? Colors.white60 : Colors.black54),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh ERP Stock',
+                  onPressed: () {
+                    _lastErpQueryKey = '';
+                    _checkLabelErpStock();
+                  },
+                  icon: Icon(Icons.refresh_rounded, size: 16, color: bannerColor),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 10),
 
         // Quantity & Add Button
         Row(children: [

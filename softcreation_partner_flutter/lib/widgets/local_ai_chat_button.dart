@@ -145,15 +145,22 @@ class _LocalAiChatSheet extends StatefulWidget {
 }
 
 class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
+  static const String _routexSupaUrl =
+      'https://pazppuiclbnfuzjkrmwg.supabase.co';
   static const String _routexAiRest =
-      'https://pazppuiclbnfuzjkrmwg.supabase.co/rest/v1/routex_ai_config?id=eq.default&select=base_url,model';
+      '$_routexSupaUrl/rest/v1/routex_ai_config?id=eq.default&select=base_url,model';
   static const String _routexAiAnon =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBhenBwdWljbGJuZnV6amtybXdnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYzNzU1MDQsImV4cCI6MjA4MTk1MTUwNH0.Zv7vzFsUgPgdyq6OAmI8ilrpZIiButjwZzw5fGC9bso';
+  static const String _routexAuthEmail = 'soffice@gmail.com';
+  static const String _routexAuthPass = '22222222';
   static const String _defaultBaseUrl =
-      'https://scholars-worldcat-tracked-ease.trycloudflare.com';
+      'https://cow-exploration-pubs-rich.trycloudflare.com';
   static const String _defaultModel = 'auto';
   static const String _prefUrl = 'partner_ai_base_url';
   static const String _prefModel = 'partner_ai_model';
+
+  static String? _cachedRouteXToken;
+  static DateTime? _cachedRouteXTokenExpiry;
 
   static const List<String> _quickPrompts = [
     'Summarize my recent orders and due balance',
@@ -206,15 +213,63 @@ class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
     await _checkHealth();
   }
 
+  Future<String?> _getRouteXToken({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedRouteXToken != null &&
+        _cachedRouteXTokenExpiry != null &&
+        DateTime.now().isBefore(_cachedRouteXTokenExpiry!)) {
+      return _cachedRouteXToken;
+    }
+    try {
+      final resp = await http
+          .post(
+            Uri.parse('$_routexSupaUrl/auth/v1/token?grant_type=password'),
+            headers: const {
+              'apikey': _routexAiAnon,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'email': _routexAuthEmail,
+              'password': _routexAuthPass,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body);
+        if (data is Map && data['access_token'] != null) {
+          _cachedRouteXToken = '${data['access_token']}';
+          final secs = int.tryParse('${data['expires_in'] ?? 3600}') ?? 3600;
+          _cachedRouteXTokenExpiry =
+              DateTime.now().add(Duration(seconds: secs > 120 ? secs - 60 : secs));
+          return _cachedRouteXToken;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _syncRemoteConfig() async {
     try {
-      final resp = await http.get(
+      var token = await _getRouteXToken();
+      var resp = await http.get(
         Uri.parse(_routexAiRest),
-        headers: const {
+        headers: {
           'apikey': _routexAiAnon,
-          'Authorization': 'Bearer $_routexAiAnon',
+          'Authorization': 'Bearer ${token ?? _routexAiAnon}',
         },
-      ).timeout(const Duration(seconds: 6));
+      ).timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 401) {
+        token = await _getRouteXToken(forceRefresh: true);
+        if (token != null) {
+          resp = await http.get(
+            Uri.parse(_routexAiRest),
+            headers: {
+              'apikey': _routexAiAnon,
+              'Authorization': 'Bearer $token',
+            },
+          ).timeout(const Duration(seconds: 8));
+        }
+      }
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body);
         if (decoded is List && decoded.isNotEmpty && decoded.first is Map) {
@@ -417,10 +472,14 @@ class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
     final bg = isDark ? const Color(0xFF111C18) : Colors.white;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
+    final screenH = MediaQuery.of(context).size.height;
+    final sheetH = (screenH * 0.88 - bottomInset).clamp(300.0, screenH * 0.92);
+
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 140),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
-        height: MediaQuery.of(context).size.height * 0.86,
+        height: sheetH,
         decoration: BoxDecoration(
           color: bg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
