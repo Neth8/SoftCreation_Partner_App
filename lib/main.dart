@@ -4732,7 +4732,7 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.2';
+  static const String _partnerAppVersion = '1.0.3';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   bool _checkingUpdate = false;
 

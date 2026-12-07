@@ -626,6 +626,10 @@ class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
                         const SizedBox(width: 6),
                         ElevatedButton(
                           onPressed: _saveSettings,
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          ),
                           child: const Text('Save & Test'),
                         ),
                       ],
@@ -781,15 +785,20 @@ class _LocalAiChatSheetState extends State<_LocalAiChatSheet> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _sending ? null : () => _send(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: Material(
+                        color: _sending ? primary.withValues(alpha: 0.45) : primary,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          onTap: _sending ? null : () => _send(),
+                          borderRadius: BorderRadius.circular(14),
+                          child: const Center(
+                            child: Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                          ),
+                        ),
                       ),
-                      child: const Icon(Icons.send_rounded, size: 18),
                     ),
                   ],
                 ),
