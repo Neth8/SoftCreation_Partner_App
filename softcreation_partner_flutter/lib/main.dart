@@ -1409,6 +1409,7 @@ class _HomeState extends State<Home> {
   String? error;
   String search = '';
   String orderSearch = '';
+  String orderSort = 'added_desc';
   String requestSearch = '';
   String paymentSearch = '';
   String customerId = '';
@@ -3072,6 +3073,22 @@ class _HomeState extends State<Home> {
       final searchable = '${o['soNo']} ${o['customerName']} ${o['erpStatus']} ${o['status']} $ref $piNo $quoteNo $invNo $trkNo $linesText'.toLowerCase();
       return searchable.contains(term);
     }).toList();
+    DateTime parseOrderTs(dynamic o, {required bool updated}) {
+      if (o is! Map) return DateTime.fromMillisecondsSinceEpoch(0);
+      final raw = updated
+          ? (o['updatedAt'] ?? o['updated_at'] ?? o['_spgsUpdatedAt'] ?? o['createdAt'] ?? o['date'])
+          : (o['createdAt'] ?? o['created_at'] ?? o['date'] ?? o['updatedAt']);
+      return DateTime.tryParse('${raw ?? ''}') ?? DateTime.fromMillisecondsSinceEpoch(0);
+    }
+    filtered.sort((a, b) {
+      if (orderSort == 'updated_desc') {
+        return parseOrderTs(b, updated: true).compareTo(parseOrderTs(a, updated: true));
+      }
+      if (orderSort == 'added_asc') {
+        return parseOrderTs(a, updated: false).compareTo(parseOrderTs(b, updated: false));
+      }
+      return parseOrderTs(b, updated: false).compareTo(parseOrderTs(a, updated: false));
+    });
 
     return RefreshIndicator(
       onRefresh: refresh,
@@ -3106,6 +3123,24 @@ class _HomeState extends State<Home> {
                   'Orders for $selectedCustomerName (${filtered.length})',
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: widget.isDark ? Colors.white : ink),
                 ),
+              ),
+              DropdownButton<String>(
+                value: orderSort,
+                underline: const SizedBox.shrink(),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: widget.isDark ? Colors.white : ink),
+                dropdownColor: widget.isDark ? const Color(0xFF16221D) : Colors.white,
+                items: const [
+                  DropdownMenuItem(value: 'added_desc', child: Text('Latest Added')),
+                  DropdownMenuItem(value: 'updated_desc', child: Text('Latest Updated')),
+                  DropdownMenuItem(value: 'added_asc', child: Text('Oldest First')),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setState(() {
+                    orderSort = v;
+                    orderPage = 0;
+                  });
+                },
               ),
             ]),
             const SizedBox(height: 12),
