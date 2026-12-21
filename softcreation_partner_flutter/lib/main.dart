@@ -3064,13 +3064,15 @@ class _HomeState extends State<Home> {
       if (term.isEmpty) return true;
       final linesList = (o['lines'] is List) ? (o['lines'] as List) : const [];
       final linesText = linesList.map((l) => (l is Map) ? '${l['desc'] ?? ''} ${l['size'] ?? ''} ${l['material'] ?? ''} ${l['code'] ?? ''}' : '').join(' ');
+      final delivList = (o['deliveries'] is List) ? (o['deliveries'] as List) : const [];
+      final delivText = delivList.map((d) => (d is Map) ? '${d['name'] ?? ''} ${d['line1'] ?? ''} ${d['contact1'] ?? ''} ${d['deliveryOrderNo'] ?? ''}' : '').join(' ');
       final piNo = '${o['sourcePISerial'] ?? o['source_pi_serial'] ?? o['piSerial'] ?? ''}';
       final quoteNo = '${o['sourceQuoteSerial'] ?? o['quotationSerial'] ?? ''}';
       final invNo = '${o['invoiceNo'] ?? o['invoice_no'] ?? ''}';
       final trkNo = '${o['courierTrackingNo'] ?? o['trackingNo'] ?? ''}';
       final ref = '${o['customerRef'] ?? o['customer_ref'] ?? o['branchRef'] ?? ''}';
 
-      final searchable = '${o['soNo']} ${o['customerName']} ${o['erpStatus']} ${o['status']} $ref $piNo $quoteNo $invNo $trkNo $linesText'.toLowerCase();
+      final searchable = '${o['id'] ?? ''} ${o['soNo'] ?? ''} ${o['erpSONo'] ?? ''} ${o['customerName'] ?? ''} ${o['erpStatus'] ?? ''} ${o['status'] ?? ''} ${o['note'] ?? ''} ${o['portalSource'] ?? ''} $ref $piNo $quoteNo $invNo $trkNo $delivText $linesText'.toLowerCase();
       return searchable.contains(term);
     }).toList();
     DateTime parseOrderTs(dynamic o, {required bool updated}) {
@@ -4924,7 +4926,7 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.6';
+  static const String _partnerAppVersion = '1.0.8';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   static const MethodChannel _appUpdaterChannel = MethodChannel('app_updater');
   bool _checkingUpdate = false;
