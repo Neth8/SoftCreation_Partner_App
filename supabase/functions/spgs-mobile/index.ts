@@ -1121,7 +1121,26 @@ async function handler(req: Request): Promise<Response> {
 
     const now = new Date().toISOString();
     const soId = id('so_mobile');
-    const soNo = 'SC/MSO/' + now.slice(0, 10).replace(/-/g, '') + '/' + crypto.randomUUID().slice(0, 8).toUpperCase();
+    const ymd = now.slice(0, 10).replace(/-/g, '');
+    let nextSeq = 1;
+    try {
+      const existingRows = await db(
+        `spgs_sales_orders?workspace=eq.${eq(workspace)}&so_no=like.${eq(`SC/MSO/${ymd}/*`)}&select=so_no&limit=500`
+      );
+      let maxSeq = 0;
+      for (const r of Array.isArray(existingRows) ? existingRows : []) {
+        const s = String(r?.so_no || '');
+        const last = s.split('/').pop() || '';
+        if (/^\d{1,5}$/.test(last)) {
+          const n = Number(last);
+          if (n > maxSeq) maxSeq = n;
+        }
+      }
+      nextSeq = maxSeq + 1;
+    } catch (_) {
+      nextSeq = (Date.now() % 9000) + 1000;
+    }
+    const soNo = `SC/MSO/${ymd}/${String(nextSeq).padStart(3, '0')}`;
     const piIds = [...new Set(lines.map(l => l.sourcePIId))];
     const piSerials = [...new Set(lines.map(l => l.sourcePISerial).filter(Boolean))];
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
