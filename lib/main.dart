@@ -4891,7 +4891,7 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.8';
+  static const String _partnerAppVersion = '1.0.9';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   static const MethodChannel _appUpdaterChannel = MethodChannel('app_updater');
   bool _checkingUpdate = false;
