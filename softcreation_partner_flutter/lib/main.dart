@@ -4926,7 +4926,7 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.9';
+  static const String _partnerAppVersion = '1.0.10';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   static const MethodChannel _appUpdaterChannel = MethodChannel('app_updater');
   bool _checkingUpdate = false;
@@ -9271,85 +9271,6 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
         ]),
         const SizedBox(height: 12),
 
-        // Customer / Company
-        TextFormField(
-          controller: custName,
-          decoration: const InputDecoration(labelText: 'Customer / Company Name *', prefixIcon: Icon(Icons.business_outlined, size: 18)),
-        ),
-        const SizedBox(height: 10),
-
-        // Contact Number & Email
-        Row(children: [
-          Expanded(
-            child: TextFormField(
-              controller: custPhone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Contact Phone *', prefixIcon: Icon(Icons.phone_outlined, size: 18)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextFormField(
-              controller: custEmail,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.mail_outline_rounded, size: 18)),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 10),
-
-        // Address / Location
-        TextFormField(
-          controller: custAddress,
-          maxLines: 2,
-          decoration: const InputDecoration(labelText: 'Address / Delivery Location', prefixIcon: Icon(Icons.location_on_outlined, size: 18)),
-        ),
-        const SizedBox(height: 10),
-
-        // Payment Mode & VAT
-        Row(children: [
-          Expanded(
-            child: DropdownButtonFormField<String>(
-              value: payMode,
-              decoration: const InputDecoration(labelText: 'Payment Mode'),
-              items: const [
-                DropdownMenuItem(value: 'Credit', child: Text('Credit Account', style: TextStyle(fontSize: 12.5))),
-                DropdownMenuItem(value: 'Cash', child: Text('Cash / Advance', style: TextStyle(fontSize: 12.5))),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => payMode = v);
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: DropdownButtonFormField<String>(
-              value: vatMode,
-              decoration: const InputDecoration(labelText: 'VAT Requirement'),
-              items: const [
-                DropdownMenuItem(value: 'none', child: Text('No VAT Breakdown', style: TextStyle(fontSize: 12.5))),
-                DropdownMenuItem(value: 'vat18', child: Text('VAT Breakdown (18%)', style: TextStyle(fontSize: 12.5))),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => vatMode = v);
-              },
-            ),
-          ),
-        ]),
-        const SizedBox(height: 10),
-
-        // Request Note
-        TextFormField(
-          controller: reqNote,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            labelText: 'Request Note (optional)',
-            hintText: 'Validity, special instructions or other notes',
-            prefixIcon: Icon(Icons.notes_rounded, size: 18),
-          ),
-        ),
-        const SizedBox(height: 14),
-
         // Delivery Address Mode Toggle (LEFT: Logged-in user profile, RIGHT: Separate delivery address)
         Container(
           padding: const EdgeInsets.all(12),
@@ -9650,6 +9571,85 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
               ]),
             ],
           ]),
+        ),
+        const SizedBox(height: 14),
+
+        // Customer / Company
+        TextFormField(
+          controller: custName,
+          decoration: const InputDecoration(labelText: 'Customer / Company Name *', prefixIcon: Icon(Icons.business_outlined, size: 18)),
+        ),
+        const SizedBox(height: 10),
+
+        // Contact Number & Email
+        Row(children: [
+          Expanded(
+            child: TextFormField(
+              controller: custPhone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Contact Phone *', prefixIcon: Icon(Icons.phone_outlined, size: 18)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextFormField(
+              controller: custEmail,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.mail_outline_rounded, size: 18)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+
+        // Address / Location
+        TextFormField(
+          controller: custAddress,
+          maxLines: 2,
+          decoration: const InputDecoration(labelText: 'Address / Delivery Location', prefixIcon: Icon(Icons.location_on_outlined, size: 18)),
+        ),
+        const SizedBox(height: 10),
+
+        // Payment Mode & VAT
+        Row(children: [
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              value: payMode,
+              decoration: const InputDecoration(labelText: 'Payment Mode'),
+              items: const [
+                DropdownMenuItem(value: 'Credit', child: Text('Credit Account', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'Cash', child: Text('Cash / Advance', style: TextStyle(fontSize: 12.5))),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => payMode = v);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              value: vatMode,
+              decoration: const InputDecoration(labelText: 'VAT Requirement'),
+              items: const [
+                DropdownMenuItem(value: 'none', child: Text('No VAT Breakdown', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'vat18', child: Text('VAT Breakdown (18%)', style: TextStyle(fontSize: 12.5))),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => vatMode = v);
+              },
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+
+        // Request Note
+        TextFormField(
+          controller: reqNote,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            labelText: 'Request Note (optional)',
+            hintText: 'Validity, special instructions or other notes',
+            prefixIcon: Icon(Icons.notes_rounded, size: 18),
+          ),
         ),
       ]),
     );
