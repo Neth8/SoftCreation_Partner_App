@@ -6169,6 +6169,7 @@ class _HomeState extends State<Home> {
         supplies: supplies.isNotEmpty ? supplies : widget.api.supplies,
         pricing: pricing.isNotEmpty ? pricing : widget.api.pricing,
         customerPriceCategoryIds: custPriceCatIds,
+        userProfile: widget.api.user,
       ),
     );
 
@@ -6300,6 +6301,7 @@ class BranchQuotationRequestDeskSheet extends StatefulWidget {
   final List<Map<String, dynamic>> supplies;
   final Map<String, dynamic> pricing;
   final List<String> customerPriceCategoryIds;
+  final Map<String, dynamic>? userProfile;
 
   const BranchQuotationRequestDeskSheet({
     super.key,
@@ -6315,6 +6317,7 @@ class BranchQuotationRequestDeskSheet extends StatefulWidget {
     this.supplies = const [],
     this.pricing = const {},
     this.customerPriceCategoryIds = const [],
+    this.userProfile,
   });
 
   @override
@@ -6709,6 +6712,32 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
 
 
 
+  String get _profileName {
+    final u = widget.userProfile;
+    final raw = '${u?['display'] ?? u?['name'] ?? u?['username'] ?? ''}'.trim();
+    if (raw.isNotEmpty) return raw;
+    final c = custName.text.trim();
+    return c.isNotEmpty ? c : widget.customerName.trim();
+  }
+
+  String get _profilePhone {
+    final u = widget.userProfile;
+    final raw = '${u?['phone'] ?? u?['contact'] ?? u?['mobile'] ?? ''}'.trim();
+    if (raw.isNotEmpty) return raw;
+    final c = custPhone.text.trim();
+    return c.isNotEmpty ? c : widget.initialPhone.trim();
+  }
+
+  String get _profileAddress {
+    final u = widget.userProfile;
+    final raw = '${u?['address'] ?? u?['delivery'] ?? u?['deliveryAddress'] ?? ''}'.trim();
+    if (raw.isNotEmpty) return raw;
+    final c = custAddress.text.trim();
+    if (c.isNotEmpty) return c;
+    final d = deliveryAddress.text.trim();
+    return d.isNotEmpty ? d : widget.initialAddress.trim();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -6726,11 +6755,17 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
     if (sups.isNotEmpty) {
       selectedSupplyId = '${sups.first['id']}';
     }
-    custName = TextEditingController(text: widget.customerName);
-    custPhone = TextEditingController(text: widget.initialPhone);
-    custEmail = TextEditingController(text: widget.initialEmail);
-    custAddress = TextEditingController(text: widget.initialAddress);
-    deliveryAddress.text = widget.initialAddress;
+    final u = widget.userProfile;
+    final uName = '${u?['display'] ?? u?['name'] ?? u?['username'] ?? ''}'.trim();
+    final uPhone = '${u?['phone'] ?? u?['contact'] ?? u?['mobile'] ?? ''}'.trim();
+    final uAddr = '${u?['address'] ?? u?['delivery'] ?? u?['deliveryAddress'] ?? ''}'.trim();
+    final uEmail = '${u?['email'] ?? ''}'.trim();
+    custName = TextEditingController(text: widget.customerName.trim().isNotEmpty ? widget.customerName : uName);
+    custPhone = TextEditingController(text: widget.initialPhone.trim().isNotEmpty ? widget.initialPhone : uPhone);
+    custEmail = TextEditingController(text: widget.initialEmail.trim().isNotEmpty ? widget.initialEmail : uEmail);
+    final resolvedInitAddr = widget.initialAddress.trim().isNotEmpty ? widget.initialAddress : uAddr;
+    custAddress = TextEditingController(text: resolvedInitAddr);
+    deliveryAddress.text = resolvedInitAddr;
     deliveryName.text = '';
     deliveryLine1.text = '';
     deliveryLine2.text = '';
@@ -7083,12 +7118,21 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
     final totalQty = bpCart.fold<int>(0, (s, l) => s + ((l['qty'] as num?)?.toInt() ?? 1));
     final descSummary = bpCart.map((l) => '${l['desc']} ${l['size']}'.trim()).join(', ');
 
+    final effectiveCustomerAddress = separateDelivery
+        ? custAddress.text.trim()
+        : (_profileAddress.isNotEmpty ? _profileAddress : custAddress.text.trim());
+    final effectiveDeliveryAddress = separateDelivery
+        ? (deliveryAddress.text.trim().isNotEmpty ? deliveryAddress.text.trim() : custAddress.text.trim())
+        : (_profileAddress.isNotEmpty
+            ? _profileAddress
+            : (deliveryAddress.text.trim().isNotEmpty ? deliveryAddress.text.trim() : custAddress.text.trim()));
+
     Navigator.pop(context, {
       'customerName': cName,
-      'customerPhone': cPhone,
+      'customerPhone': cPhone.isNotEmpty ? cPhone : _profilePhone,
       'customerEmail': cEmail,
-      'customerAddress': custAddress.text.trim(),
-      'deliveryAddress': deliveryAddress.text.trim().isNotEmpty ? deliveryAddress.text.trim() : custAddress.text.trim(),
+      'customerAddress': effectiveCustomerAddress,
+      'deliveryAddress': effectiveDeliveryAddress,
       'separateDelivery': separateDelivery,
       'deliveryCustomerName': separateDelivery ? deliveryName.text.trim() : '',
       'deliveryLine1': separateDelivery ? deliveryLine1.text.trim() : '',
@@ -9271,7 +9315,7 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
         ),
         const SizedBox(height: 14),
 
-        // Separate Delivery Location Toggle (Desktop SPGS Parity)
+        // Delivery Address Mode Toggle (LEFT: Logged-in user profile, RIGHT: Separate delivery address)
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -9280,37 +9324,255 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
             border: Border.all(color: isDark ? const Color(0xFF2C3E36) : const Color(0xFFD6E4DC)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text(
-                    'Deliver to a separate location',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                  ),
-                  Text(
-                    'Turn on only when delivery differs from the registered customer address.',
-                    style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF90A39B) : Colors.black54),
-                  ),
-                ]),
+            const Text(
+              'Delivery Address',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Use your account profile address or enter a separate recipient location.',
+              style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF90A39B) : Colors.black54),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF0F1412) : const Color(0xFFEFF4F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
               ),
-              Switch(
-                value: separateDelivery,
-                activeColor: isDark ? const Color(0xFF26C4AF) : sea,
-                onChanged: (val) {
-                  setState(() {
-                    separateDelivery = val;
-                    if (val) {
-                      deliveryName.clear();
-                      deliveryLine1.clear();
-                      deliveryLine2.clear();
-                      deliveryContact1.clear();
-                      deliveryContact2.clear();
-                    }
-                  });
-                  HapticFeedback.lightImpact();
-                },
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        if (!separateDelivery) return;
+                        setState(() => separateDelivery = false);
+                        HapticFeedback.lightImpact();
+                      },
+                      borderRadius: BorderRadius.circular(9),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: !separateDelivery
+                              ? (isDark ? const Color(0xFF23322D) : Colors.white)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow: !separateDelivery
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.person_pin_circle_outlined,
+                              size: 15,
+                              color: !separateDelivery
+                                  ? (isDark ? const Color(0xFF26C4AF) : sea)
+                                  : (isDark ? Colors.white54 : Colors.black54),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'My Profile',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: !separateDelivery ? FontWeight.w800 : FontWeight.w600,
+                                  color: !separateDelivery
+                                      ? (isDark ? const Color(0xFF26C4AF) : sea)
+                                      : (isDark ? Colors.white54 : Colors.black54),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        if (separateDelivery) return;
+                        setState(() {
+                          separateDelivery = true;
+                          deliveryName.clear();
+                          deliveryLine1.clear();
+                          deliveryLine2.clear();
+                          deliveryContact1.clear();
+                          deliveryContact2.clear();
+                        });
+                        HapticFeedback.lightImpact();
+                      },
+                      borderRadius: BorderRadius.circular(9),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: separateDelivery
+                              ? (isDark ? const Color(0xFF23322D) : Colors.white)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow: separateDelivery
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.edit_location_alt_outlined,
+                              size: 15,
+                              color: separateDelivery
+                                  ? (isDark ? const Color(0xFF26C4AF) : sea)
+                                  : (isDark ? Colors.white54 : Colors.black54),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Separate Delivery',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: separateDelivery ? FontWeight.w800 : FontWeight.w600,
+                                  color: separateDelivery
+                                      ? (isDark ? const Color(0xFF26C4AF) : sea)
+                                      : (isDark ? Colors.white54 : Colors.black54),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ]),
+            ),
+            if (!separateDelivery) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1A2823) : const Color(0xFFF3F8F5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF283B33) : const Color(0xFFD6E4DC),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.verified_user_outlined,
+                          size: 14,
+                          color: isDark ? const Color(0xFF26C4AF) : sea,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'LOGGED-IN PROFILE DELIVERY (READ-ONLY)',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                            color: isDark ? const Color(0xFF26C4AF) : sea,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 68,
+                          child: Text(
+                            'Name',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark ? const Color(0xFF90A39B) : Colors.black54,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            _profileName.isNotEmpty ? _profileName : '—',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_profilePhone.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 68,
+                            child: Text(
+                              'Phone',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: isDark ? const Color(0xFF90A39B) : Colors.black54,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              _profilePhone,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 68,
+                          child: Text(
+                            'Address',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark ? const Color(0xFF90A39B) : Colors.black54,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            _profileAddress.isNotEmpty ? _profileAddress : 'Not set on profile',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _profileAddress.isNotEmpty
+                                  ? null
+                                  : (isDark ? Colors.white54 : Colors.black45),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (separateDelivery) ...[
               const SizedBox(height: 12),
               TextFormField(
