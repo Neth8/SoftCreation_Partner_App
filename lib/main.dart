@@ -4891,7 +4891,7 @@ class _HomeState extends State<Home> {
     );
   }
 
-  static const String _partnerAppVersion = '1.0.10';
+  static const String _partnerAppVersion = '1.0.11';
   static const String _githubRepoSlug = 'Neth8/softcreation-partner-releases';
   static const MethodChannel _appUpdaterChannel = MethodChannel('app_updater');
   bool _checkingUpdate = false;
@@ -9539,10 +9539,37 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
         ),
         const SizedBox(height: 14),
 
-        // Customer / Company
+        // Customer / Company (locked read-only when Separate Delivery is active)
+        if (separateDelivery) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              Icon(Icons.lock_outline_rounded, size: 14, color: isDark ? Colors.white54 : Colors.black54),
+              const SizedBox(width: 6),
+              Text(
+                'ACCOUNT PROFILE DETAILS (LOCKED IN SEPARATE DELIVERY)',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: isDark ? Colors.white54 : Colors.black54,
+                ),
+              ),
+            ]),
+          ),
+        ],
         TextFormField(
           controller: custName,
-          decoration: const InputDecoration(labelText: 'Customer / Company Name *', prefixIcon: Icon(Icons.business_outlined, size: 18)),
+          enabled: !separateDelivery,
+          readOnly: separateDelivery,
+          style: separateDelivery ? TextStyle(color: isDark ? Colors.white54 : Colors.black54) : null,
+          decoration: InputDecoration(
+            labelText: 'Customer / Company Name *',
+            prefixIcon: const Icon(Icons.business_outlined, size: 18),
+            suffixIcon: separateDelivery ? Icon(Icons.lock_outline_rounded, size: 15, color: isDark ? Colors.white38 : Colors.black38) : null,
+            filled: separateDelivery,
+            fillColor: separateDelivery ? (isDark ? const Color(0xFF141C19) : const Color(0xFFEDF2EE)) : null,
+          ),
         ),
         const SizedBox(height: 10),
 
@@ -9551,16 +9578,34 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
           Expanded(
             child: TextFormField(
               controller: custPhone,
+              enabled: !separateDelivery,
+              readOnly: separateDelivery,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Contact Phone *', prefixIcon: Icon(Icons.phone_outlined, size: 18)),
+              style: separateDelivery ? TextStyle(color: isDark ? Colors.white54 : Colors.black54) : null,
+              decoration: InputDecoration(
+                labelText: 'Contact Phone *',
+                prefixIcon: const Icon(Icons.phone_outlined, size: 18),
+                suffixIcon: separateDelivery ? Icon(Icons.lock_outline_rounded, size: 15, color: isDark ? Colors.white38 : Colors.black38) : null,
+                filled: separateDelivery,
+                fillColor: separateDelivery ? (isDark ? const Color(0xFF141C19) : const Color(0xFFEDF2EE)) : null,
+              ),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: TextFormField(
               controller: custEmail,
+              enabled: !separateDelivery,
+              readOnly: separateDelivery,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.mail_outline_rounded, size: 18)),
+              style: separateDelivery ? TextStyle(color: isDark ? Colors.white54 : Colors.black54) : null,
+              decoration: InputDecoration(
+                labelText: 'Email Address',
+                prefixIcon: const Icon(Icons.mail_outline_rounded, size: 18),
+                suffixIcon: separateDelivery ? Icon(Icons.lock_outline_rounded, size: 15, color: isDark ? Colors.white38 : Colors.black38) : null,
+                filled: separateDelivery,
+                fillColor: separateDelivery ? (isDark ? const Color(0xFF141C19) : const Color(0xFFEDF2EE)) : null,
+              ),
             ),
           ),
         ]),
@@ -9569,8 +9614,17 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
         // Address / Location
         TextFormField(
           controller: custAddress,
+          enabled: !separateDelivery,
+          readOnly: separateDelivery,
           maxLines: 2,
-          decoration: const InputDecoration(labelText: 'Address / Delivery Location', prefixIcon: Icon(Icons.location_on_outlined, size: 18)),
+          style: separateDelivery ? TextStyle(color: isDark ? Colors.white54 : Colors.black54) : null,
+          decoration: InputDecoration(
+            labelText: 'Address / Delivery Location',
+            prefixIcon: const Icon(Icons.location_on_outlined, size: 18),
+            suffixIcon: separateDelivery ? Icon(Icons.lock_outline_rounded, size: 15, color: isDark ? Colors.white38 : Colors.black38) : null,
+            filled: separateDelivery,
+            fillColor: separateDelivery ? (isDark ? const Color(0xFF141C19) : const Color(0xFFEDF2EE)) : null,
+          ),
         ),
         const SizedBox(height: 10),
 
