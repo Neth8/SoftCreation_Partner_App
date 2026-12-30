@@ -1526,6 +1526,144 @@ class _HomeState extends State<Home> {
     return synthesized;
   }
 
+  String _normCatalogText(dynamic raw) {
+    return '${raw ?? ''}'.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String _supplyCatalogLabel(Map<String, dynamic> sup) {
+    final direct = '${sup['label'] ?? sup['name'] ?? ''}'.trim();
+    if (direct.isNotEmpty) return direct;
+    final type = '${sup['type'] ?? 'ribbon'}'.toLowerCase();
+    final w = '${sup['width'] ?? ''}'.trim();
+    if (type == 'paper') {
+      final d = '${sup['diameter'] ?? ''}'.trim();
+      final pType = '${sup['paperType'] ?? 'Thermal'}'.trim();
+      final coat = '${sup['coating'] ?? 'Normal'}'.trim();
+      return '${w}mm x ${d}mm $pType POS Paper Roll $coat'.trim();
+    }
+    final l = '${sup['length'] ?? ''}'.trim();
+    final mat = '${sup['material'] ?? ''}'.trim();
+    final col = '${sup['color'] ?? ''}'.trim();
+    return '${w}mm x ${l}m $mat $col Ribbon'.trim();
+  }
+
+  Map<String, dynamic>? _findCatalogMatchForRepeatItem(Map<String, dynamic> item) {
+    final itemId = '${item['itemId'] ?? item['sourceItemId'] ?? ''}'.trim();
+    final allCatalog = <Map<String, dynamic>>[
+      ...supplies,
+      ...devices,
+    ];
+    if (itemId.isNotEmpty) {
+      for (final m in allCatalog) {
+        if ('${m['id'] ?? ''}'.trim() == itemId) return m;
+      }
+    }
+
+    final descNorm = _normCatalogText(item['desc']);
+    final sizeNorm = _normCatalogText(item['size']);
+    final matNorm = _normCatalogText(item['material']);
+    final combinedNorm = _normCatalogText('${item['desc'] ?? ''} ${item['size'] ?? ''} ${item['material'] ?? ''}');
+    if (descNorm.isEmpty && sizeNorm.isEmpty) return null;
+
+    for (final sup in supplies) {
+      final labelNorm = _normCatalogText(_supplyCatalogLabel(sup));
+      if (labelNorm.isEmpty) continue;
+      if (descNorm == labelNorm || combinedNorm == labelNorm) return sup;
+
+      final w = '${sup['width'] ?? ''}'.trim();
+      final d = '${sup['diameter'] ?? ''}'.trim();
+      final l = '${sup['length'] ?? ''}'.trim();
+      final supSize = _normCatalogText('${w}mm x ${d.isNotEmpty ? '${d}mm' : '${l}m'}');
+      final sizeMatches = supSize.isNotEmpty &&
+          (sizeNorm == supSize || descNorm.contains(supSize) || combinedNorm.contains(supSize));
+      if (sizeMatches) {
+        final paperType = _normCatalogText(sup['paperType']);
+        final coating = _normCatalogText(sup['coating']);
+        final mat = _normCatalogText(sup['material']);
+        final paperOk = paperType.isEmpty ||
+            matNorm.contains(paperType) ||
+            descNorm.contains(paperType) ||
+            combinedNorm.contains(paperType);
+        final coatOk = coating.isEmpty ||
+            matNorm.contains(coating) ||
+            descNorm.contains(coating) ||
+            combinedNorm.contains(coating);
+        final matOk = mat.isEmpty ||
+            matNorm.contains(mat) ||
+            descNorm.contains(mat) ||
+            combinedNorm.contains(mat);
+        if (paperOk && coatOk && matOk) {
+          return sup;
+        }
+      }
+    }
+
+    for (final dev in devices) {
+      final nameNorm = _normCatalogText(dev['name']);
+      final modelNorm = _normCatalogText(dev['model']);
+      final fullNorm = _normCatalogText('${dev['name'] ?? ''} ${dev['model'] ?? ''}');
+      if (descNorm.isNotEmpty && (descNorm == fullNorm || descNorm == nameNorm)) return dev;
+      if (sizeNorm.isNotEmpty && modelNorm.isNotEmpty && sizeNorm == modelNorm) return dev;
+    }
+    return null;
+  }
+
+  List<dynamic> _applyAdminTierOverridesToRepeatItems(List<dynamic> rawItems, dynamic custObj) {
+    final cats = priceCategories.isNotEmpty ? priceCategories : widget.api.priceCategories;
+    final custCatIds = (custObj is Map && custObj['priceCategoryIds'] is List)
+        ? (custObj['priceCategoryIds'] as List).map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+    final userCatIds = (widget.api.user?['priceCategoryIds'] is List)
+        ? (widget.api.user!['priceCategoryIds'] as List).map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+
+    return rawItems.map((raw) {
+      if (raw is! Map) return raw;
+      final item = Map<String, dynamic>.from(raw);
+      final basePrice = (_amount(item['price']) * 100).roundToDouble() / 100;
+      item['price'] = basePrice;
+
+      final match = _findCatalogMatchForRepeatItem(item);
+      if (match != null && match['tierPrices'] is Map) {
+        final tierPrices = Map<String, dynamic>.from(match['tierPrices'] as Map);
+        final candidateCatIds = <String>[];
+
+        final rawTier = _normCatalogText(item['priceTier']);
+        if (rawTier.isNotEmpty) {
+          for (final c in cats) {
+            final cName = _normCatalogText(c['name']);
+            final cClean = _normCatalogText(_cleanCategoryName('${c['name'] ?? ''}'));
+            if (rawTier == cName || rawTier == cClean) {
+              candidateCatIds.add('${c['id'] ?? ''}'.trim());
+            }
+          }
+        }
+        for (final id in custCatIds) {
+          if (!candidateCatIds.contains(id)) candidateCatIds.add(id);
+        }
+        for (final id in userCatIds) {
+          if (!candidateCatIds.contains(id)) candidateCatIds.add(id);
+        }
+        for (final c in cats) {
+          final id = '${c['id'] ?? ''}'.trim();
+          if (id.isNotEmpty && !candidateCatIds.contains(id)) candidateCatIds.add(id);
+        }
+
+        for (final catId in candidateCatIds) {
+          final overrideRaw = tierPrices[catId];
+          final overrideVal = _amount(overrideRaw);
+          if (overrideVal > 0) {
+            item['price'] = (overrideVal * 100).roundToDouble() / 100;
+            item['isAdminOverride'] = true;
+            item['priceTier'] = 'Admin Updated Price';
+            break;
+          }
+        }
+      }
+      return item;
+    }).toList();
+  }
+
   Future<void> refresh() async {
     if (!mounted) return;
     setState(() { busy = true; error = null; });
@@ -1584,7 +1722,10 @@ class _HomeState extends State<Home> {
       setState(() {
         customers = nextCustomers;
         customerId = nextId;
-        items = List<dynamic>.from(pricesData['items'] ?? []);
+        items = _applyAdminTierOverridesToRepeatItems(
+          List<dynamic>.from(pricesData['items'] ?? []),
+          custObj,
+        );
         orders = nextOrders;
         requests = List<dynamic>.from(requestsData['requests'] ?? []);
         payments = nextPayments;
@@ -1643,7 +1784,10 @@ class _HomeState extends State<Home> {
 
       if (!mounted) return;
       setState(() {
-        items = List<dynamic>.from(responses[0]['items'] ?? []);
+        items = _applyAdminTierOverridesToRepeatItems(
+          List<dynamic>.from(responses[0]['items'] ?? []),
+          selectedCust,
+        );
         orders = nextOrders;
         requests = List<dynamic>.from(responses[2]['requests'] ?? []);
         payments = nextPayments;
@@ -2776,8 +2920,14 @@ class _HomeState extends State<Home> {
                 style: TextStyle(fontWeight: FontWeight.w900, color: accent, fontSize: 16),
               ),
               Text(
-                _cleanCategoryName(_value(x['priceTier'], 'Approved PI Price')),
-                style: const TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w700),
+                x['isAdminOverride'] == true
+                    ? 'Admin Updated Price'
+                    : _cleanCategoryName(_value(x['priceTier'], 'Approved PI Price')),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: x['isAdminOverride'] == true ? accent : Colors.grey,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ]),
             const Spacer(),
@@ -6507,15 +6657,24 @@ class _BranchQuotationRequestDeskSheetState extends State<BranchQuotationRequest
   }
 
   double _priceWithTier(Map<String, dynamic> item, Map<String, dynamic>? tier) {
+    if (tier != null && item['tierPrices'] is Map) {
+      final tiers = Map<String, dynamic>.from(item['tierPrices'] as Map);
+      final tierId = '${tier['id'] ?? ''}'.trim();
+      final overrideVal = _amount(tiers[tierId]);
+      if (overrideVal > 0) {
+        return (overrideVal * 100).roundToDouble() / 100;
+      }
+    }
     final cost = _amount(item['cost']);
     final basePrice = _amount(item['price']);
     if (cost > 0 && tier != null) {
       final factor = _amount(tier['factor']);
       final margin = _amount(tier['margin']);
       final effectiveFactor = factor > 0 ? factor : (margin < 100 ? 1 / (1 - margin / 100) : 1.0);
-      return cost * effectiveFactor;
+      return ((cost * effectiveFactor) * 100).roundToDouble() / 100;
     }
-    return basePrice > 0 ? basePrice : cost;
+    final resolved = basePrice > 0 ? basePrice : cost;
+    return (resolved * 100).roundToDouble() / 100;
   }
 
   double _calcDevicePrice(Map<String, dynamic> dev) {
